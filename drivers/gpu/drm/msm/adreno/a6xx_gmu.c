@@ -1831,15 +1831,14 @@ static int a6xx_gmu_rpmh_dep_votes_init(struct device *dev, u32 *votes,
 			}
 		}
 
+		/*
+		 * The GPU arc level can exceed the highest MX corner: clamp to
+		 * the highest non-zero MX corner (the cmd-db list can end with
+		 * zero entries) instead of failing.
+		 */
 		if (j == count) {
-			DRM_DEV_ERROR(dev,
-				      "Mx Level %u not found in the RPMh list\n",
-				      level);
-			DRM_DEV_ERROR(dev, "Available levels:\n");
-			for (j = 0; j < count; j++)
-				DRM_DEV_ERROR(dev, "  %u\n", mx[j]);
-
-			return -EINVAL;
+			for (index = count - 1; index > 0 && !mx[index]; index--)
+				;
 		}
 
 		/* Construct the vote */
