@@ -23,6 +23,7 @@
 
 #include "protocols.h"
 #include "notify.h"
+#include "quirks.h"
 
 /* Updated only after ALL the mandatory features for that version are merged */
 #define SCMI_PROTOCOL_SUPPORTED_VERSION		0x40000
@@ -825,6 +826,21 @@ static int scmi_perf_level_limits_notify(const struct scmi_protocol_handle *ph,
 	return ret;
 }
 
+/*
+ * The firmware drops a PERF_LEVEL_SET written to the fast channel shortly
+ * after the previous one, and reports no rate limit for the channel. Requests
+ * less than 500us apart were lost in about one case in five, none at 1000us.
+ */
+#define QUIRK_PERF_LEVEL_SET_FC_RATE_LIMIT_US	1000
+
+#define QUIRK_PERF_LEVEL_SET_FC_RATE_LIMIT				\
+	({								\
+		if (fc[PERF_FC_LEVEL].set_addr &&			\
+		    !fc[PERF_FC_LEVEL].rate_limit)			\
+			fc[PERF_FC_LEVEL].rate_limit =			\
+				QUIRK_PERF_LEVEL_SET_FC_RATE_LIMIT_US;	\
+	})
+
 static void scmi_perf_domain_init_fc(const struct scmi_protocol_handle *ph,
 				     struct perf_dom_info *dom)
 {
@@ -850,6 +866,9 @@ static void scmi_perf_domain_init_fc(const struct scmi_protocol_handle *ph,
 					   &fc[PERF_FC_LEVEL].set_addr,
 					   &fc[PERF_FC_LEVEL].set_db,
 					   &fc[PERF_FC_LEVEL].rate_limit);
+
+	SCMI_QUIRK(perf_level_set_fc_rate_limit,
+		   QUIRK_PERF_LEVEL_SET_FC_RATE_LIMIT);
 
 	if (dom->set_limits)
 		ph->hops->fastchannel_init(ph, PERF_DESCRIBE_FASTCHANNEL,
