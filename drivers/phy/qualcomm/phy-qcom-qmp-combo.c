@@ -4241,6 +4241,13 @@ static int qmp_combo_usb_power_on(struct phy *phy)
 	unsigned int val;
 	int ret;
 
+	/*
+	 * qmp_combo_usb_power_off() puts the PCS into power down, and only
+	 * qmp_combo_com_init() takes it out again. That is skipped when the
+	 * DP PHY still holds the common block, so do it here as well.
+	 */
+	qphy_setbits(pcs, cfg->regs[QPHY_PCS_POWER_DOWN_CONTROL], SW_PWRDN);
+
 	qmp_configure(qmp->dev, serdes, cfg->serdes_tbl, cfg->serdes_tbl_num);
 
 	/* Tx, Rx, and PCS configurations */
