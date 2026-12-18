@@ -13,6 +13,14 @@
 #include "iris_resources.h"
 #include "iris_vpu_common.h"
 
+/*
+ * The decoder frame rate is measured from the buffers the client queues.
+ * Clients that wait for each frame before queueing the next one depend on the
+ * decoding latency, not on the throughput: with clocks that only sustain the
+ * measured rate, they queue more slowly, which lowers the clocks further.
+ */
+#define DEC_CLK_HEADROOM	3
+
 static u32 iris_calc_bw(struct iris_inst *inst, struct icc_vote_data *data)
 {
 	const struct bw_info *bw_tbl = NULL;
@@ -115,6 +123,8 @@ static int iris_scale_clocks(struct iris_inst *inst)
 		return 0;
 
 	inst->power.min_freq = vpu_ops->calc_freq(inst, inst->max_input_data_size);
+	if (inst->domain == DECODER)
+		inst->power.min_freq *= DEC_CLK_HEADROOM;
 
 	return iris_set_clocks(inst);
 }
